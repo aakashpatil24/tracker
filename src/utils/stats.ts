@@ -10,6 +10,9 @@ import {
 } from "../context/attendanceCore";
 import { getDaysInCycle, isWeekend } from "./dateUtils";
 
+/** A half-day leave counts as 0.5, a full day as 1. */
+export const leaveWeight = (e?: DayEntry): number => (e?.half ? 0.5 : 1);
+
 /**
  * Attendance figures for one cycle / quarter.
  * - Cycle mode: target = ⌈50% × (working days − leaves)⌉
@@ -36,8 +39,8 @@ export const computeCycleStats = (
     const status = entries[d]?.status;
     if (status === "wfo") wfo++;
     else if (status === "wfh") wfh++;
-    else if (status === "sick") sick++;
-    else if (status === "annual") annual++;
+    else if (status === "sick") sick += leaveWeight(entries[d]);
+    else if (status === "annual") annual += leaveWeight(entries[d]);
   }
   const leaves = sick + annual;
   const effective = isQuarter
@@ -94,14 +97,15 @@ export const computeLeaveSummary = (
     if (e.status !== "annual" && e.status !== "sick") continue;
     const bucket = (usageByYear[e.date.slice(0, 4)] ??= emptyUsage());
     const isFuture = e.date > today;
+    const w = leaveWeight(e);
     if (e.status === "annual") {
-      bucket.annual++;
-      if (isFuture) bucket.annualApplied++;
-      else bucket.annualTaken++;
+      bucket.annual += w;
+      if (isFuture) bucket.annualApplied += w;
+      else bucket.annualTaken += w;
     } else {
-      bucket.sick++;
-      if (isFuture) bucket.sickApplied++;
-      else bucket.sickTaken++;
+      bucket.sick += w;
+      if (isFuture) bucket.sickApplied += w;
+      else bucket.sickTaken += w;
     }
   }
 

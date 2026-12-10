@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { memo, useState } from "react";
-import type { DayEntry, DayStatus, PublicHoliday } from "../types";
+import type { DayEntry, DayHalf, DayStatus, PublicHoliday } from "../types";
 import {
   isWeekend,
   parseDate,
@@ -28,6 +28,28 @@ const STYLES: Record<StyleKey, string> = {
   none: "bg-zinc-900/60    border-zinc-800       text-zinc-300",
   holiday: "bg-rose-500/10    border-rose-500/40    text-rose-300",
   weekend: "bg-zinc-950/40    border-zinc-900       text-zinc-600",
+};
+
+// Half-day leave: only the matching half of the tile is tinted
+// (1st half = top, 2nd half = bottom).
+const HALF_STYLES: Record<"sick" | "annual", Record<DayHalf, string>> = {
+  sick: {
+    first:
+      "bg-linear-to-b from-amber-500/30 from-50% to-zinc-900/60 to-50% border-amber-500/40 text-amber-300",
+    second:
+      "bg-linear-to-b from-zinc-900/60 from-50% to-amber-500/30 to-50% border-amber-500/40 text-amber-300",
+  },
+  annual: {
+    first:
+      "bg-linear-to-b from-purple-500/30 from-50% to-zinc-900/60 to-50% border-purple-500/40 text-purple-300",
+    second:
+      "bg-linear-to-b from-zinc-900/60 from-50% to-purple-500/30 to-50% border-purple-500/40 text-purple-300",
+  },
+};
+
+const HALF_LABELS: Record<DayHalf, string> = {
+  first: "1st half",
+  second: "2nd half",
 };
 
 const ICONS: Partial<Record<DayStatus, ReactNode>> = {
@@ -74,6 +96,15 @@ const DayCell = ({
   else if (holiday) key = "holiday";
   else if (weekend) key = "weekend";
 
+  const half = entry?.half;
+  const tileStyle =
+    half && (key === "sick" || key === "annual")
+      ? HALF_STYLES[key][half]
+      : STYLES[key];
+  const statusLabel = entry
+    ? STATUS_LABELS[entry.status] + (half ? ` (${HALF_LABELS[half]})` : "")
+    : "";
+
   const hasNote = !!entry?.note;
   const hasDetails = (entry && entry.status !== "none") || !!holiday || hasNote;
   const showPopover = hovered && hasDetails;
@@ -112,7 +143,7 @@ const DayCell = ({
         aria-pressed={selected}
         aria-label={[
           formatDayLabel(dateStr),
-          entry && entry.status !== "none" ? STATUS_LABELS[entry.status] : null,
+          entry && entry.status !== "none" ? statusLabel : null,
           holiday ? `Public holiday: ${holiday.name}` : null,
           hasNote ? "has note" : null,
         ]
@@ -122,7 +153,7 @@ const DayCell = ({
         className={[
           "relative w-full min-h-15.5 rounded-xl border flex flex-col items-center",
           "justify-center gap-0.5 py-1.5 transition-all duration-100 select-none",
-          STYLES[key],
+          tileStyle,
           "hover:border-zinc-600 hover:-translate-y-0.5 active:scale-95 cursor-pointer",
           isToday
             ? "ring-2 ring-amber-400 ring-offset-2 ring-offset-[#0a0a0b]"
@@ -180,7 +211,7 @@ const DayCell = ({
                   ? entry.status === "wfo"
                     ? "OT · Office"
                     : "OT · Home"
-                  : STATUS_LABELS[entry.status]}
+                  : statusLabel}
               </span>
             </div>
           )}

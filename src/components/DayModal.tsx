@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { X, Building, Home, Thermometer, Palm, Umbrella } from "./Icons";
 import { useAttendance } from "../context/attendanceCore";
 import { useDialog } from "../hooks/useDialog";
-import type { DayStatus } from "../types";
+import type { DayHalf, DayStatus } from "../types";
 import { formatDayLabel, isWeekend } from "../utils/dateUtils";
 import NoteEditor from "./NoteEditor";
 import type { ReactNode } from "react";
@@ -79,6 +79,12 @@ const OPTIONS: {
   },
 ];
 
+const DURATIONS: { value: DayHalf | undefined; label: string }[] = [
+  { value: undefined, label: "Full day" },
+  { value: "first", label: "1st half" },
+  { value: "second", label: "2nd half" },
+];
+
 const DayModal = ({ dateStr, onClose }: Props) => {
   const { data, setDayEntry, clearDayEntry, getEffectiveHolidays } =
     useAttendance();
@@ -90,13 +96,14 @@ const DayModal = ({ dateStr, onClose }: Props) => {
     existing?.status ?? "none",
   );
   const [note, setNote] = useState(existing?.note ?? "");
+  const [half, setHalf] = useState<DayHalf | undefined>(existing?.half);
   const { ref, onKeyDown } = useDialog<HTMLDivElement>(onClose);
 
   const handleSave = () => {
     const trimmed = note.trim();
     if (selected === "none" && !trimmed) clearDayEntry(dateStr);
     // A note alone is a valid entry: status "none" is ignored by all stats
-    else setDayEntry(dateStr, selected, trimmed || undefined);
+    else setDayEntry(dateStr, selected, trimmed || undefined, half);
     onClose();
   };
 
@@ -186,6 +193,33 @@ const DayModal = ({ dateStr, onClose }: Props) => {
                 )}
               </button>
             ),
+          )}
+
+          {/* Full / half-day choice for leave */}
+          {(selected === "sick" || selected === "annual") && (
+            <div
+              role="group"
+              aria-label="Leave duration"
+              className="grid grid-cols-3 gap-1.5 pt-1"
+            >
+              {DURATIONS.map((d) => (
+                <button
+                  key={d.label}
+                  aria-pressed={half === d.value}
+                  onClick={() => setHalf(d.value)}
+                  className={[
+                    "py-2 rounded-lg border text-xs font-medium transition-colors",
+                    half === d.value
+                      ? selected === "sick"
+                        ? "border-amber-400/60 bg-amber-500/15 text-amber-300"
+                        : "border-purple-400/60 bg-purple-500/15 text-purple-300"
+                      : "border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:bg-zinc-800/60",
+                  ].join(" ")}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
           )}
 
           {/* Optional note / work log */}

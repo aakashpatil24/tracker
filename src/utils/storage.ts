@@ -82,7 +82,12 @@ const sanitizeEntries = (raw: unknown): Record<string, DayEntry> => {
     const note =
       typeof e.note === 'string' && e.note.trim() ? e.note : undefined;
     if (status === 'none' && !note) continue;
-    out[date] = note ? { date, status, note } : { date, status };
+    const half =
+      (status === 'sick' || status === 'annual') &&
+        (e.half === 'first' || e.half === 'second')
+        ? e.half
+        : undefined;
+    out[date] = { date, status, ...(half && { half }), ...(note && { note }) };
   }
   return out;
 };

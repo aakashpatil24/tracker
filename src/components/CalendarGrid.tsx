@@ -20,6 +20,10 @@ const LEGEND = [
   { cls: "bg-sky-500/20     border-sky-500/50", label: "WFH" },
   { cls: "bg-amber-500/20   border-amber-500/50", label: "Sick Leave" },
   { cls: "bg-purple-500/20  border-purple-500/50", label: "Annual Leave" },
+  {
+    cls: "bg-linear-to-b from-amber-500/30 from-50% to-zinc-900 to-50% border-amber-500/50",
+    label: "Half-day (top 1st · bottom 2nd)",
+  },
   { cls: "bg-rose-500/20    border-rose-500/50", label: "Public Holiday" },
   { cls: "bg-zinc-800       border-zinc-700", label: "Weekend" },
 ];

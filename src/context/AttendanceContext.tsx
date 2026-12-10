@@ -10,6 +10,7 @@ import type {
   AppData,
   AppMode,
   Cycle,
+  DayHalf,
   DayStatus,
   PublicHoliday,
   Region,
@@ -140,10 +141,18 @@ export const AttendanceProvider = ({
 
   // ── Day entries ────────────────────────────────────────────────────────────
   const setDayEntry = useCallback(
-    (date: string, status: DayStatus, note?: string) =>
+    (date: string, status: DayStatus, note?: string, half?: DayHalf) =>
       setData((p) => ({
         ...p,
-        entries: { ...p.entries, [date]: { date, status, note } },
+        entries: {
+          ...p.entries,
+          [date]: {
+            date,
+            status,
+            note,
+            half: status === "sick" || status === "annual" ? half : undefined,
+          },
+        },
       })),
     [],
   );
@@ -162,9 +171,10 @@ export const AttendanceProvider = ({
     (date: string, note?: string) =>
       setData((p) => {
         const status = p.entries[date]?.status ?? "none";
+        const half = p.entries[date]?.half;
         const entries = { ...p.entries };
         if (!note && status === "none") delete entries[date];
-        else entries[date] = { date, status, note };
+        else entries[date] = { date, status, half, note };
         return { ...p, entries };
       }),
     [],

@@ -12,9 +12,13 @@ export const REGION_LABELS: Record<Region, string> = {
   south_chennai: 'South Chennai',
 };
 
+export type DayHalf = 'first' | 'second';
+
 export interface DayEntry {
   date: string; // YYYY-MM-DD
   status: DayStatus;
+  /** Only for sick / annual leave: a half-day (counts as 0.5). Absent = full day. */
+  half?: DayHalf;
   note?: string;
 }
 
