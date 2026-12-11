@@ -23,7 +23,7 @@ const LeaveSummary = () => {
   };
 
   const saveEdit = () => {
-    // clamped to 0…CARRY_FORWARD_MAX_BALANCE whole days by the provider
+    // clamped to 0…CARRY_FORWARD_MAX_BALANCE in 0.5-day steps by the provider
     setCarryForwardSeed(currentYear, Number(draft));
     setEditing(false);
   };;
@@ -78,8 +78,8 @@ const LeaveSummary = () => {
                   type="number"
                   min={0}
                   max={CARRY_FORWARD_MAX_BALANCE}
-                  step={1}
-                  inputMode="numeric"
+                  step={0.5}
+                  inputMode="decimal"
                   aria-label="Carried-forward annual leave days"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}

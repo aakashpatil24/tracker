@@ -325,7 +325,7 @@ export const AttendanceProvider = ({
   const setCarryForwardSeed = useCallback((year: string, value: number) => {
     const clamped = Math.min(
       CARRY_FORWARD_MAX_BALANCE,
-      Math.max(0, Math.floor(value) || 0),
+      Math.max(0, Math.round(value * 2) / 2 || 0),
     );
     setData((p) => ({
       ...p,

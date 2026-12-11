@@ -118,12 +118,13 @@ const sanitizeCounts = (
   raw: unknown,
   keyRe: RegExp,
   max = Number.MAX_SAFE_INTEGER,
+  step = 1,
 ): Record<string, number> => {
   const out: Record<string, number> = {};
   if (!isObj(raw)) return out;
   for (const [k, v] of Object.entries(raw)) {
     if (keyRe.test(k) && typeof v === 'number' && Number.isFinite(v) && v >= 0)
-      out[k] = Math.min(max, Math.floor(v));
+      out[k] = Math.min(max, Math.floor(v / step) * step);
   }
   return out;
 };
@@ -150,6 +151,7 @@ export const migrate = (raw: unknown): AppData => {
       p.annualCarryForwardSeed,
       YEAR_RE,
       CARRY_FORWARD_MAX_BALANCE,
+      0.5,
     ),
     expectedOverride: sanitizeCounts(p.expectedOverride, DATE_RE),
     lastModified:
