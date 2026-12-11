@@ -116,7 +116,7 @@ export const computeLeaveSummary = (
     currentYear,
   ].map(Number);
   const minYear = Math.min(...allYears);
-  const maxYear = Math.max(...allYears);
+  const maxYear = Math.max(...allYears, Number(currentYear) + 1);
 
   const years: Record<string, YearLeaveStats> = {};
   let runningCF = 0;

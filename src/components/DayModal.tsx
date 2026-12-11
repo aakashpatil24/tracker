@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Building, Home, Thermometer, Palm, Umbrella } from "./Icons";
-import { useAttendance } from "../context/attendanceCore";
+import {
+  useAttendance,
+  SICK_LEAVE_QUOTA,
+  ANNUAL_LEAVE_QUOTA,
+} from "../context/attendanceCore";
 import { useDialog } from "../hooks/useDialog";
 import type { DayHalf, DayStatus } from "../types";
 import { formatDayLabel, isWeekend } from "../utils/dateUtils";
@@ -86,8 +90,13 @@ const DURATIONS: { value: DayHalf | undefined; label: string }[] = [
 ];
 
 const DayModal = ({ dateStr, onClose }: Props) => {
-  const { data, setDayEntry, clearDayEntry, getEffectiveHolidays } =
-    useAttendance();
+  const {
+    data,
+    setDayEntry,
+    clearDayEntry,
+    getEffectiveHolidays,
+    getLeaveSummary,
+  } = useAttendance();
   const existing = data.entries[dateStr];
   const holiday = getEffectiveHolidays().find((h) => h.date === dateStr);
   const weekend = isWeekend(dateStr);
@@ -99,7 +108,27 @@ const DayModal = ({ dateStr, onClose }: Props) => {
   const [half, setHalf] = useState<DayHalf | undefined>(existing?.half);
   const { ref, onKeyDown } = useDialog<HTMLDivElement>(onClose);
 
+  // Leave cap: usage in this calendar year (excluding this day's current
+  // entry) plus the new entry must not exceed the yearly total.
+  const isLeave = selected === "sick" || selected === "annual";
+  const yearStats = getLeaveSummary().years[dateStr.slice(0, 4)];
+  const ownWeight =
+    existing && existing.status === selected ? (existing.half ? 0.5 : 1) : 0;
+  const limit = isLeave
+    ? selected === "sick"
+      ? SICK_LEAVE_QUOTA
+      : (yearStats?.totalAvailable ?? ANNUAL_LEAVE_QUOTA)
+    : 0;
+  const usedElsewhere = isLeave
+    ? ((selected === "sick" ? yearStats?.sickUsed : yearStats?.annualUsed) ??
+        0) - ownWeight
+    : 0;
+  const remaining = Math.max(0, limit - usedElsewhere);
+  const fits = (w: number) => w <= remaining;
+  const overLimit = isLeave && !fits(half ? 0.5 : 1);
+
   const handleSave = () => {
+    if (overLimit) return;
     const trimmed = note.trim();
     if (selected === "none" && !trimmed) clearDayEntry(dateStr);
     // A note alone is a valid entry: status "none" is ignored by all stats
@@ -206,9 +235,10 @@ const DayModal = ({ dateStr, onClose }: Props) => {
                 <button
                   key={d.label}
                   aria-pressed={half === d.value}
+                  disabled={!fits(d.value ? 0.5 : 1)}
                   onClick={() => setHalf(d.value)}
                   className={[
-                    "py-2 rounded-lg border text-xs font-medium transition-colors",
+                    "py-2 rounded-lg border text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
                     half === d.value
                       ? selected === "sick"
                         ? "border-amber-400/60 bg-amber-500/15 text-amber-300"
@@ -220,6 +250,16 @@ const DayModal = ({ dateStr, onClose }: Props) => {
                 </button>
               ))}
             </div>
+          )}
+          {isLeave && (
+            <p
+              role={overLimit ? "alert" : undefined}
+              className={`text-[11px] ${overLimit ? "text-rose-400" : "text-zinc-500"}`}
+            >
+              {overLimit
+                ? `No ${selected} leave left for ${dateStr.slice(0, 4)} (limit ${limit}).`
+                : `${remaining} ${selected} leave day(s) left in ${dateStr.slice(0, 4)}.`}
+            </p>
           )}
 
           {/* Optional note / work log */}
@@ -248,7 +288,8 @@ const DayModal = ({ dateStr, onClose }: Props) => {
           </button>
           <button
             onClick={handleSave}
-            className="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 text-zinc-900 rounded-xl text-sm font-semibold transition-colors"
+            disabled={overLimit}
+            className="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 text-zinc-900 rounded-xl text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Save
           </button>
