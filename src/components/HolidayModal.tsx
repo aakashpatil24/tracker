@@ -4,6 +4,10 @@ import { X } from "./Icons";
 import { useAttendance } from "../context/attendanceCore";
 import { useDialog } from "../hooks/useDialog";
 import { type PublicHoliday, type Region, REGION_LABELS } from "../types";
+import { isDate } from "../utils/storage";
+
+const MIN_DATE = "2000-01-01";
+const MAX_DATE = "2100-12-31";
 
 interface Props {
   holiday?: PublicHoliday;
@@ -39,6 +43,8 @@ const HolidayModal = ({ holiday, onClose }: Props) => {
   const handleSave = () => {
     if (!name.trim()) return setError("Holiday name is required");
     if (!date) return setError("Date is required");
+    if (!isDate(date) || date < MIN_DATE || date > MAX_DATE)
+      return setError("Enter a valid date");
     if (!regions.length) return setError("Select at least one region");
 
     if (holiday)
@@ -124,6 +130,8 @@ const HolidayModal = ({ holiday, onClose }: Props) => {
               id={dateId}
               type="date"
               required
+              min={MIN_DATE}
+              max={MAX_DATE}
               value={date}
               onChange={(e) => {
                 setDate(e.target.value);

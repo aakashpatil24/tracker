@@ -119,9 +119,17 @@ export const AttendanceProvider = ({
       dirty.current = false;
       saveToStorage(latest.current, storageKey);
     };
+    // beforeunload is unreliable on mobile; pagehide / hidden cover tab switches and app backgrounding
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
       flush();
     };
   }, [storageKey]);

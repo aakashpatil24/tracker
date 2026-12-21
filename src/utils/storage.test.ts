@@ -1,13 +1,36 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_IMPORT_BYTES,
+  MAX_NOTE_LENGTH,
   SCHEMA_VERSION,
+  isDate,
   migrate,
   parseImportFile,
 } from "./storage";
 
 const file = (content: string) =>
   new File([content], "backup.json", { type: "application/json" });
+
+describe("isDate", () => {
+  it("rejects impossible calendar dates", () => {
+    expect(isDate("2026-02-28")).toBe(true);
+    expect(isDate("2028-02-29")).toBe(true);
+    expect(isDate("2026-02-31")).toBe(false);
+    expect(isDate("2026-13-01")).toBe(false);
+    expect(isDate("26-01-01")).toBe(false);
+  });
+
+  it("drops impossible-date entries and truncates oversized notes on import", () => {
+    const d = migrate({
+      entries: {
+        "2026-02-31": { status: "wfo" },
+        "2026-03-02": { status: "wfh", note: "x".repeat(MAX_NOTE_LENGTH + 50) },
+      },
+    });
+    expect(Object.keys(d.entries)).toEqual(["2026-03-02"]);
+    expect(d.entries["2026-03-02"].note).toHaveLength(MAX_NOTE_LENGTH);
+  });
+});
 
 describe("migrate", () => {
   it("fills defaults for an empty / legacy object", () => {

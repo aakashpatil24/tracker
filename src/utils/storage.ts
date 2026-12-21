@@ -8,7 +8,7 @@ import type {
 } from '../types';
 import { REGION_LABELS } from '../types';
 import { CARRY_FORWARD_MAX_BALANCE } from '../context/attendanceCore';
-import { formatDate } from './dateUtils';
+import { formatDate, parseDate } from './dateUtils';
 
 export const CYCLE_KEY = 'oa-tracker-v1';
 export const QUARTER_KEY = 'oa-tracker-quarter-v1';
@@ -19,6 +19,8 @@ const KEY_PREFIX = 'oa-tracker';
 /** Bump when the stored shape changes and add a step to `migrate`. */
 export const SCHEMA_VERSION = 1;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+export const MAX_NOTE_LENGTH = 10_000;
+const MAX_ENTRIES = 20_000;
 
 export const storageKeyFor = (mode: AppMode): string =>
   mode === 'quarter' ? QUARTER_KEY : CYCLE_KEY;
@@ -68,19 +70,26 @@ const REGIONS = Object.keys(REGION_LABELS) as Region[];
 const isObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
-const isDate = (v: unknown): v is string =>
-  typeof v === 'string' && DATE_RE.test(v) && !Number.isNaN(Date.parse(v));
+// Round-trip rejects impossible dates such as 2026-02-31 (Date.parse rolls them over)
+export const isDate = (v: unknown): v is string =>
+  typeof v === 'string' &&
+  DATE_RE.test(v) &&
+  formatDate(parseDate(v)) === v;
 
 const sanitizeEntries = (raw: unknown): Record<string, DayEntry> => {
   const out: Record<string, DayEntry> = {};
   if (!isObj(raw)) return out;
+  let count = 0;
   for (const [date, e] of Object.entries(raw)) {
+    if (count >= MAX_ENTRIES) break;
     if (!isDate(date) || !isObj(e)) continue;
     const status = STATUSES.includes(e.status as DayStatus)
       ? (e.status as DayStatus)
       : 'none';
     const note =
-      typeof e.note === 'string' && e.note.trim() ? e.note : undefined;
+      typeof e.note === 'string' && e.note.trim()
+        ? e.note.slice(0, MAX_NOTE_LENGTH)
+        : undefined;
     if (status === 'none' && !note) continue;
     const half =
       (status === 'sick' || status === 'annual') &&
@@ -88,6 +97,7 @@ const sanitizeEntries = (raw: unknown): Record<string, DayEntry> => {
         ? e.half
         : undefined;
     out[date] = { date, status, ...(half && { half }), ...(note && { note }) };
+    count++;
   }
   return out;
 };

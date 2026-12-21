@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 import { IndentIcon, ListBullet, ListOrdered, OutdentIcon } from "./Icons";
+import { MAX_NOTE_LENGTH } from "../utils/storage";
 import {
   autoBullet,
   handleBackspace,
@@ -12,8 +13,6 @@ import {
 } from "../utils/noteFormat";
 
 type Op = (text: string, start: number, end: number) => EditResult | null;
-
-const MAX_NOTE_LENGTH = 10_000;
 
 const TOOLS: { label: string; icon: ReactNode; op: Op }[] = [
   {
@@ -110,7 +109,7 @@ const NoteEditor = ({
       e.preventDefault();
       apply(r);
     }
-  };;
+  };
 
   const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const ta = e.target;
