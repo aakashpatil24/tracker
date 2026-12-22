@@ -27,3 +27,4 @@ qa-*.png
 *.njsproj
 *.sln
 *.sw?
+*.tsbuildinfo 
