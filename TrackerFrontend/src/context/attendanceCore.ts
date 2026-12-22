@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { AppData, AppMode, Cycle, DayHalf, DayStatus, PublicHoliday, Region } from '../types';
+import type { AppData, AppMode, Cycle, DayHalf, DayStatus, PublicHoliday, Region, WorkMode } from '../types';
 
 // ── Stats shape ──────────────────────────────────────────────────────────────
 export interface CycleStats {
@@ -59,6 +59,7 @@ export interface AttendanceCtxValue {
     status: DayStatus,
     note?: string,
     half?: DayHalf,
+    otherHalf?: WorkMode,
   ) => void;
   clearDayEntry: (date: string) => void;
   /** Update only the note of a day, keeping its status (removes the entry if both are empty). */

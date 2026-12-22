@@ -7,7 +7,7 @@ import {
   ANNUAL_LEAVE_QUOTA,
 } from "../context/attendanceCore";
 import { useDialog } from "../hooks/useDialog";
-import type { DayHalf, DayStatus } from "../types";
+import type { DayHalf, DayStatus, WorkMode } from "../types";
 import { formatDayLabel, isWeekend } from "../utils/dateUtils";
 import NoteEditor from "./NoteEditor";
 import type { ReactNode } from "react";
@@ -89,6 +89,25 @@ const DURATIONS: { value: DayHalf | undefined; label: string }[] = [
   { value: "second", label: "2nd half" },
 ];
 
+const OTHER_HALF: { value: WorkMode | undefined; label: string; on: string }[] =
+  [
+    {
+      value: undefined,
+      label: "Not set",
+      on: "border-zinc-500/60 bg-zinc-800 text-zinc-200",
+    },
+    {
+      value: "wfo",
+      label: "WFO",
+      on: "border-emerald-400/60 bg-emerald-500/15 text-emerald-300",
+    },
+    {
+      value: "wfh",
+      label: "WFH",
+      on: "border-sky-400/60 bg-sky-500/15 text-sky-300",
+    },
+  ];
+
 const DayModal = ({ dateStr, onClose }: Props) => {
   const {
     data,
@@ -106,6 +125,9 @@ const DayModal = ({ dateStr, onClose }: Props) => {
   );
   const [note, setNote] = useState(existing?.note ?? "");
   const [half, setHalf] = useState<DayHalf | undefined>(existing?.half);
+  const [otherHalf, setOtherHalf] = useState<WorkMode | undefined>(
+    existing?.otherHalf,
+  );
   const { ref, onKeyDown } = useDialog<HTMLDivElement>(onClose);
 
   // Leave cap: usage in this calendar year (excluding this day's current
@@ -132,7 +154,7 @@ const DayModal = ({ dateStr, onClose }: Props) => {
     const trimmed = note.trim();
     if (selected === "none" && !trimmed) clearDayEntry(dateStr);
     // A note alone is a valid entry: status "none" is ignored by all stats
-    else setDayEntry(dateStr, selected, trimmed || undefined, half);
+    else setDayEntry(dateStr, selected, trimmed || undefined, half, otherHalf);
     onClose();
   };
 
@@ -249,6 +271,35 @@ const DayModal = ({ dateStr, onClose }: Props) => {
                   {d.label}
                 </button>
               ))}
+            </div>
+          )}
+          {/* Half-day leave: where the other half was worked */}
+          {isLeave && half && (
+            <div className="pt-1">
+              <p className="text-[11px] font-medium text-zinc-400 mb-1.5">
+                {half === "first" ? "2nd" : "1st"} half worked from
+              </p>
+              <div
+                role="group"
+                aria-label="Other half worked from"
+                className="grid grid-cols-3 gap-1.5"
+              >
+                {OTHER_HALF.map((o) => (
+                  <button
+                    key={o.label}
+                    aria-pressed={otherHalf === o.value}
+                    onClick={() => setOtherHalf(o.value)}
+                    className={[
+                      "py-2 rounded-lg border text-xs font-medium transition-colors",
+                      otherHalf === o.value
+                        ? o.on
+                        : "border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:bg-zinc-800/60",
+                    ].join(" ")}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {isLeave && (

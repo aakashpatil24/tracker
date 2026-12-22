@@ -96,7 +96,17 @@ const sanitizeEntries = (raw: unknown): Record<string, DayEntry> => {
         (e.half === 'first' || e.half === 'second')
         ? e.half
         : undefined;
-    out[date] = { date, status, ...(half && { half }), ...(note && { note }) };
+    const otherHalf =
+      half && (e.otherHalf === 'wfo' || e.otherHalf === 'wfh')
+        ? e.otherHalf
+        : undefined;
+    out[date] = {
+      date,
+      status,
+      ...(half && { half }),
+      ...(otherHalf && { otherHalf }),
+      ...(note && { note }),
+    };
     count++;
   }
   return out;

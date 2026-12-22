@@ -9,6 +9,7 @@ const entry = z.object({
   date: dateStr,
   status: z.enum(['wfo', 'wfh', 'sick', 'annual', 'none']),
   half: z.enum(['first', 'second']).optional(),
+  otherHalf: z.enum(['wfo', 'wfh']).optional(),
   note: z.string().max(10_000).optional(),
 });
 

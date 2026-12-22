@@ -36,11 +36,15 @@ export const computeCycleStats = (
     sick = 0,
     annual = 0;
   for (const d of days) {
-    const status = entries[d]?.status;
+    const e = entries[d];
+    const status = e?.status;
     if (status === "wfo") wfo++;
     else if (status === "wfh") wfh++;
-    else if (status === "sick") sick += leaveWeight(entries[d]);
-    else if (status === "annual") annual += leaveWeight(entries[d]);
+    else if (status === "sick") sick += leaveWeight(e);
+    else if (status === "annual") annual += leaveWeight(e);
+    // Half-day leave: the other half worked counts as 0.5 WFO / WFH
+    if (e?.half && e.otherHalf === "wfo") wfo += 0.5;
+    else if (e?.half && e.otherHalf === "wfh") wfh += 0.5;
   }
   const leaves = sick + annual;
   const effective = isQuarter

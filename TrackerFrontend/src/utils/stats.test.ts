@@ -47,6 +47,22 @@ describe("computeCycleStats — cycle mode", () => {
     expect(s.wfoDays).toBe(1);
     expect(s.wfhDays).toBe(1);
   });
+
+  it("half-day leave + other half WFO / WFH counts 0.5 each", () => {
+    const s = computeCycleStats(
+      cycle,
+      {
+        "2026-11-11": { date: "2026-11-11", status: "annual", half: "first", otherHalf: "wfo" },
+        "2026-11-12": { date: "2026-11-12", status: "sick", half: "second", otherHalf: "wfh" },
+      },
+      [],
+      false,
+    );
+    expect(s.totalLeaves).toBe(1);
+    expect(s.wfoDays).toBe(0.5);
+    expect(s.wfhDays).toBe(0.5);
+    expect(s.attendedDays).toBe(0.5);
+  });
 });
 
 describe("computeCycleStats — quarter mode", () => {

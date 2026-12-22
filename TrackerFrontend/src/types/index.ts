@@ -14,11 +14,15 @@ export const REGION_LABELS: Record<Region, string> = {
 
 export type DayHalf = 'first' | 'second';
 
+export type WorkMode = 'wfo' | 'wfh';
+
 export interface DayEntry {
   date: string; // YYYY-MM-DD
   status: DayStatus;
   /** Only for sick / annual leave: a half-day (counts as 0.5). Absent = full day. */
   half?: DayHalf;
+  /** Only with a half-day leave: where the other half was worked (counts as 0.5). */
+  otherHalf?: WorkMode;
   note?: string;
 }
 

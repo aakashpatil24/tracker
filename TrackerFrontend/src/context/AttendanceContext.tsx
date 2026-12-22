@@ -14,6 +14,7 @@ import type {
   DayStatus,
   PublicHoliday,
   Region,
+  WorkMode,
 } from "../types";
 import {
   Ctx,
@@ -173,19 +174,30 @@ export const AttendanceProvider = ({
 
   // ── Day entries ────────────────────────────────────────────────────────────
   const setDayEntry = useCallback(
-    (date: string, status: DayStatus, note?: string, half?: DayHalf) =>
-      setData((p) => ({
-        ...p,
-        entries: {
-          ...p.entries,
-          [date]: {
-            date,
-            status,
-            note,
-            half: status === "sick" || status === "annual" ? half : undefined,
+    (
+      date: string,
+      status: DayStatus,
+      note?: string,
+      half?: DayHalf,
+      otherHalf?: WorkMode,
+    ) =>
+      setData((p) => {
+        const isHalfLeave =
+          (status === "sick" || status === "annual") && !!half;
+        return {
+          ...p,
+          entries: {
+            ...p.entries,
+            [date]: {
+              date,
+              status,
+              note,
+              half: isHalfLeave ? half : undefined,
+              otherHalf: isHalfLeave ? otherHalf : undefined,
+            },
           },
-        },
-      })),
+        };
+      }),
     [],
   );
 
@@ -203,10 +215,10 @@ export const AttendanceProvider = ({
     (date: string, note?: string) =>
       setData((p) => {
         const status = p.entries[date]?.status ?? "none";
-        const half = p.entries[date]?.half;
+        const { half, otherHalf } = p.entries[date] ?? {};
         const entries = { ...p.entries };
         if (!note && status === "none") delete entries[date];
-        else entries[date] = { date, status, half, note };
+        else entries[date] = { date, status, half, otherHalf, note };
         return { ...p, entries };
       }),
     [],

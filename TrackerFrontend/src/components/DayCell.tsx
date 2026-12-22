@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { memo, useState } from "react";
-import type { DayEntry, DayHalf, DayStatus, PublicHoliday } from "../types";
+import type {
+  DayEntry,
+  DayHalf,
+  DayStatus,
+  PublicHoliday,
+  WorkMode,
+} from "../types";
 import {
   isWeekend,
   parseDate,
@@ -30,21 +36,35 @@ const STYLES: Record<StyleKey, string> = {
   weekend: "bg-zinc-950/40    border-zinc-900       text-zinc-600",
 };
 
-// Half-day leave: only the matching half of the tile is tinted
-// (1st half = top, 2nd half = bottom).
-const HALF_STYLES: Record<"sick" | "annual", Record<DayHalf, string>> = {
-  sick: {
-    first:
-      "bg-linear-to-b from-amber-500/30 from-50% to-zinc-900/60 to-50% border-amber-500/40 text-amber-300",
-    second:
-      "bg-linear-to-b from-zinc-900/60 from-50% to-amber-500/30 to-50% border-amber-500/40 text-amber-300",
-  },
-  annual: {
-    first:
-      "bg-linear-to-b from-purple-500/30 from-50% to-zinc-900/60 to-50% border-purple-500/40 text-purple-300",
-    second:
-      "bg-linear-to-b from-zinc-900/60 from-50% to-purple-500/30 to-50% border-purple-500/40 text-purple-300",
-  },
+// Half-day leave: the tile is split (1st half = top, 2nd half = bottom); the
+// leave half takes the leave colour, the other half its WFO / WFH colour.
+type Fill = "sick" | "annual" | WorkMode | "empty";
+const FILL_FROM: Record<Fill, string> = {
+  sick: "from-amber-500/30",
+  annual: "from-purple-500/30",
+  wfo: "from-emerald-500/30",
+  wfh: "from-sky-500/30",
+  empty: "from-zinc-900/60",
+};
+const FILL_TO: Record<Fill, string> = {
+  sick: "to-amber-500/30",
+  annual: "to-purple-500/30",
+  wfo: "to-emerald-500/30",
+  wfh: "to-sky-500/30",
+  empty: "to-zinc-900/60",
+};
+const LEAVE_TEXT: Record<"sick" | "annual", string> = {
+  sick: "border-amber-500/40 text-amber-300",
+  annual: "border-purple-500/40 text-purple-300",
+};
+const halfStyle = (
+  leave: "sick" | "annual",
+  half: DayHalf,
+  other?: WorkMode,
+): string => {
+  const rest: Fill = other ?? "empty";
+  const [top, bottom] = half === "first" ? [leave, rest] : [rest, leave];
+  return `bg-linear-to-b ${FILL_FROM[top]} from-50% ${FILL_TO[bottom]} to-50% ${LEAVE_TEXT[leave]}`;
 };
 
 const HALF_LABELS: Record<DayHalf, string> = {
@@ -97,12 +117,17 @@ const DayCell = ({
   else if (weekend) key = "weekend";
 
   const half = entry?.half;
+  const otherHalf = half ? entry?.otherHalf : undefined;
   const tileStyle =
     half && (key === "sick" || key === "annual")
-      ? HALF_STYLES[key][half]
+      ? halfStyle(key, half, otherHalf)
       : STYLES[key];
   const statusLabel = entry
-    ? STATUS_LABELS[entry.status] + (half ? ` (${HALF_LABELS[half]})` : "")
+    ? STATUS_LABELS[entry.status] +
+      (half ? ` (${HALF_LABELS[half]})` : "") +
+      (half && otherHalf
+        ? ` + ${STATUS_LABELS[otherHalf]} (${HALF_LABELS[half === "first" ? "second" : "first"]})`
+        : "")
     : "";
 
   const hasNote = !!entry?.note;
@@ -171,7 +196,10 @@ const DayCell = ({
 
         {/* Entry icon */}
         {entry && entry.status !== "none" && (
-          <span className="leading-none">{ICONS[entry.status]}</span>
+          <span className="leading-none flex items-center gap-0.5">
+            {ICONS[entry.status]}
+            {otherHalf && ICONS[otherHalf]}
+          </span>
         )}
 
         {/* Holiday short name (only when no entry) */}
