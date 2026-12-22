@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tracker-backend
+    runtime: node
+    plan: free
+    # If this repo contains both apps, add: rootDir: TrackerBackend
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

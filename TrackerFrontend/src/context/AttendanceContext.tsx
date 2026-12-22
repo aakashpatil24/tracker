@@ -23,11 +23,13 @@ import {
   type LeaveSummaryResult,
 } from "./attendanceCore";
 import { DEFAULT_HOLIDAYS } from "../utils/holidayData";
+import { apiEnabled, fetchRemote, pushRemote } from "../utils/api";
 import { computeCycleStats, computeLeaveSummary } from "../utils/stats";
 import {
   exportToJson,
   getLastBackup,
   loadFromStorage,
+  migrate,
   parseImportFile,
   parseStored,
   saveToStorage,
@@ -108,9 +110,32 @@ export const AttendanceProvider = ({
     const id = setTimeout(() => {
       dirty.current = false;
       setSaveFailed(!saveToStorage(data, storageKey));
+      void pushRemote(mode, data);
     }, 300);
     return () => clearTimeout(id);
-  }, [data, storageKey]);
+  }, [data, storageKey, mode]);
+
+  // Initial sync with the backend: adopt the server copy if newer, else push local
+  useEffect(() => {
+    if (!apiEnabled) return;
+    let cancelled = false;
+    void fetchRemote(mode).then((remote) => {
+      if (cancelled || remote === undefined) return;
+      const local = latest.current;
+      if (
+        remote &&
+        !dirty.current &&
+        remote.lastModified > local.lastModified
+      ) {
+        setData(migrate(remote));
+      } else if (!remote || remote.lastModified < local.lastModified) {
+        void pushRemote(mode, local);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   // Flush any pending edit immediately when the provider unmounts (mode switch) or the tab closes
   useEffect(() => {
