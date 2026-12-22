@@ -194,6 +194,30 @@ export const parseStored = (raw: string | null, key: string): AppData => {
 export const loadFromStorage = (key: string = CYCLE_KEY): AppData =>
   parseStored(safeGet(key), key);
 
+export const hasStoredData = (key: string): boolean => safeGet(key) !== null;
+
+/** Server version this browser last synced with, and whether it has local changes since. */
+export interface SyncMeta {
+  version: number;
+  dirty: boolean;
+}
+const syncMetaKey = (mode: AppMode) => `${KEY_PREFIX}-sync-${mode}`;
+
+/** null = never synced with the versioned API (first run, or data from before sync existed). */
+export const loadSyncMeta = (mode: AppMode): SyncMeta | null => {
+  try {
+    const m: unknown = JSON.parse(safeGet(syncMetaKey(mode)) ?? 'null');
+    return isObj(m) && Number.isInteger(m.version) && typeof m.dirty === 'boolean'
+      ? { version: m.version as number, dirty: m.dirty }
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+export const saveSyncMeta = (mode: AppMode, meta: SyncMeta): boolean =>
+  safeSet(syncMetaKey(mode), JSON.stringify(meta));
+
 /** Returns false when the browser refused the write (quota / disabled storage). */
 export const saveToStorage = (
   data: AppData,

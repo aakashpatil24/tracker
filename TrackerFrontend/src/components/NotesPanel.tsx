@@ -81,7 +81,7 @@ const NotesPanel = ({
   onEditDay,
   editorVersion,
 }: Props) => {
-  const { data, getEffectiveHolidays } = useAttendance();
+  const { data, effectiveHolidays } = useAttendance();
   const entry = data.entries[dateStr];
   const hasNote = !!entry?.note;
 
@@ -113,7 +113,7 @@ const NotesPanel = ({
     );
   }
 
-  const holiday = getEffectiveHolidays().find((h) => h.date === dateStr);
+  const holiday = effectiveHolidays.find((h) => h.date === dateStr);
   const status =
     entry && entry.status !== "none" ? STATUS_CHIPS[entry.status] : null;
 

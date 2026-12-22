@@ -37,4 +37,11 @@ export const appDataSchema = z.object({
   lastModified: z.string(),
 });
 
+export const putBodySchema = z.object({
+  data: appDataSchema,
+  /** Version the client last saw (0 = nothing stored yet). */
+  version: z.number().int().nonnegative(),
+});
+
 export type AppData = z.infer<typeof appDataSchema>;
+export type Mode = z.infer<typeof modeSchema>;

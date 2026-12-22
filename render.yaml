@@ -4,11 +4,15 @@ services:
     runtime: node
     plan: free
     rootDir: TrackerBackend
-    buildCommand: npm install --include=dev && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: MONGODB_URI
         sync: false
+      - key: API_TOKEN
+        generateValue: true
       - key: CORS_ORIGINS
-        value: https://tracker-gilt-gamma-77.vercel.app,http://localhost:5173,http://localhost:4173
+        value: https://tracker-gilt-gamma-77.vercel.app

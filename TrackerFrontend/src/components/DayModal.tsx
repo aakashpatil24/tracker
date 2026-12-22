@@ -109,15 +109,10 @@ const OTHER_HALF: { value: WorkMode | undefined; label: string; on: string }[] =
   ];
 
 const DayModal = ({ dateStr, onClose }: Props) => {
-  const {
-    data,
-    setDayEntry,
-    clearDayEntry,
-    getEffectiveHolidays,
-    getLeaveSummary,
-  } = useAttendance();
+  const { data, setDayEntry, clearDayEntry, effectiveHolidays, leaveSummary } =
+    useAttendance();
   const existing = data.entries[dateStr];
-  const holiday = getEffectiveHolidays().find((h) => h.date === dateStr);
+  const holiday = effectiveHolidays.find((h) => h.date === dateStr);
   const weekend = isWeekend(dateStr);
 
   const [selected, setSelected] = useState<DayStatus>(
@@ -133,7 +128,7 @@ const DayModal = ({ dateStr, onClose }: Props) => {
   // Leave cap: usage in this calendar year (excluding this day's current
   // entry) plus the new entry must not exceed the yearly total.
   const isLeave = selected === "sick" || selected === "annual";
-  const yearStats = getLeaveSummary().years[dateStr.slice(0, 4)];
+  const yearStats = leaveSummary.years[dateStr.slice(0, 4)];
   const ownWeight =
     existing && existing.status === selected ? (existing.half ? 0.5 : 1) : 0;
   const limit = isLeave

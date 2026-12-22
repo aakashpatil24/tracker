@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AppData, AppMode, Cycle, DayHalf, DayStatus, PublicHoliday, Region, WorkMode } from '../types';
+import type { SyncStatus } from '../hooks/useSyncedData';
 
 // ── Stats shape ──────────────────────────────────────────────────────────────
 export interface CycleStats {
@@ -65,8 +66,10 @@ export interface AttendanceCtxValue {
   /** Update only the note of a day, keeping its status (removes the entry if both are empty). */
   setDayNote: (date: string, note?: string) => void;
 
-  getEffectiveHolidays: () => PublicHoliday[];
-  getAllHolidaysAdmin: () => PublicHoliday[];
+  /** Holidays for the selected region (custom ones override defaults on the same date). */
+  effectiveHolidays: PublicHoliday[];
+  /** All holidays regardless of region — for the holiday management page. */
+  allHolidays: PublicHoliday[];
   getHolidaysForCycle: (cycle: Cycle) => PublicHoliday[];
 
   addHoliday: (h: Omit<PublicHoliday, "id">) => void;
@@ -75,7 +78,7 @@ export interface AttendanceCtxValue {
 
   setRegion: (r: Region) => void;
   getCycleStats: (cycle: Cycle) => CycleStats;
-  getLeaveSummary: () => LeaveSummaryResult;
+  leaveSummary: LeaveSummaryResult;
   setCarryForwardSeed: (year: string, value: number) => void;
 
   exportData: () => void;
@@ -83,6 +86,12 @@ export interface AttendanceCtxValue {
 
   /** True when the last write to localStorage failed (quota / disabled storage). */
   saveFailed: boolean;
+  syncStatus: SyncStatus;
+  /** After a conflict: keep the server copy or overwrite it with this device's data. */
+  resolveConflict: (keep: 'server' | 'local') => void;
+  /** Store the API key (sync key) for this browser and retry syncing. */
+  setSyncKey: (key: string) => void;
+  retrySync: () => void;
   /** ISO timestamp of the last export in this mode, or null if never exported. */
   lastBackup: string | null;
   /** Today as YYYY-MM-DD; updates when the date changes while the tab is open. */

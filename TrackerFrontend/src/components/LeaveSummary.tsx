@@ -8,8 +8,8 @@ import {
 import { Palm, Thermometer, Pencil } from "./Icons";
 
 const LeaveSummary = () => {
-  const { getLeaveSummary, setCarryForwardSeed } = useAttendance();
-  const { currentYear, years } = getLeaveSummary();
+  const { leaveSummary, setCarryForwardSeed } = useAttendance();
+  const { currentYear, years } = leaveSummary;
   const stats = years[currentYear];
 
   const [editing, setEditing] = useState(false);

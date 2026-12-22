@@ -1,13 +1,5 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type {
-  AppData,
   AppMode,
   Cycle,
   DayHalf,
@@ -24,18 +16,9 @@ import {
   type LeaveSummaryResult,
 } from "./attendanceCore";
 import { DEFAULT_HOLIDAYS } from "../utils/holidayData";
-import { fetchRemote, pushRemote } from "../utils/api";
+import { useSyncedData } from "../hooks/useSyncedData";
 import { computeCycleStats, computeLeaveSummary } from "../utils/stats";
-import {
-  exportToJson,
-  getLastBackup,
-  loadFromStorage,
-  migrate,
-  parseImportFile,
-  parseStored,
-  saveToStorage,
-  storageKeyFor,
-} from "../utils/storage";
+import { exportToJson, getLastBackup, parseImportFile } from "../utils/storage";
 import {
   generateCycles,
   generateQuarters,
@@ -67,8 +50,15 @@ export const AttendanceProvider = ({
   mode?: AppMode;
 }) => {
   const isQuarter = mode === "quarter";
-  const storageKey = storageKeyFor(mode);
-  const [data, setData] = useState<AppData>(() => loadFromStorage(storageKey));
+  const {
+    data,
+    setData,
+    saveFailed,
+    syncStatus,
+    resolveConflict,
+    setSyncKey,
+    retrySync,
+  } = useSyncedData(mode);
   const today = useToday();
 
   const cycles = useMemo(
@@ -94,83 +84,6 @@ export const AttendanceProvider = ({
     if (currentCycle && selectedCycle.id === prevCurrentId)
       setSelectedCycle(currentCycle);
   }
-
-  // ── Persistence ────────────────────────────────────────────────────────────
-  const [saveFailed, setSaveFailed] = useState(false);
-  const latest = useRef(data);
-  const dirty = useRef(false); // local edits not yet written
-  const external = useRef<AppData | null>(null); // last state received from another tab
-  useLayoutEffect(() => {
-    latest.current = data;
-  }, [data]);
-
-  // Debounced save so rapid edits / note typing don't thrash localStorage
-  useEffect(() => {
-    if (data === external.current) return; // came from another tab: already stored
-    dirty.current = true;
-    const id = setTimeout(() => {
-      dirty.current = false;
-      setSaveFailed(!saveToStorage(data, storageKey));
-      void pushRemote(mode, data);
-    }, 300);
-    return () => clearTimeout(id);
-  }, [data, storageKey, mode]);
-
-  // Initial sync with the backend: adopt the server copy if newer, else push local
-  useEffect(() => {
-    let cancelled = false;
-    void fetchRemote(mode).then((remote) => {
-      if (cancelled || remote === undefined) return;
-      const local = latest.current;
-      if (
-        remote &&
-        !dirty.current &&
-        remote.lastModified > local.lastModified
-      ) {
-        setData(migrate(remote));
-      } else if (!remote || remote.lastModified < local.lastModified) {
-        void pushRemote(mode, local);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode]);
-
-  // Flush any pending edit immediately when the provider unmounts (mode switch) or the tab closes
-  useEffect(() => {
-    const flush = () => {
-      if (!dirty.current) return;
-      dirty.current = false;
-      saveToStorage(latest.current, storageKey);
-    };
-    // beforeunload is unreliable on mobile; pagehide / hidden cover tab switches and app backgrounding
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    window.addEventListener("beforeunload", flush);
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("beforeunload", flush);
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", onVisibility);
-      flush();
-    };
-  }, [storageKey]);
-
-  // Keep several open tabs in sync (otherwise the last tab to save wins silently)
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== storageKey || e.storageArea !== localStorage) return;
-      const next = parseStored(e.newValue, storageKey);
-      external.current = next;
-      dirty.current = false;
-      setData(next);
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [storageKey]);
 
   // ── Day entries ────────────────────────────────────────────────────────────
   const setDayEntry = useCallback(
@@ -198,7 +111,7 @@ export const AttendanceProvider = ({
           },
         };
       }),
-    [],
+    [setData],
   );
 
   const clearDayEntry = useCallback(
@@ -208,7 +121,7 @@ export const AttendanceProvider = ({
         delete entries[date];
         return { ...p, entries };
       }),
-    [],
+    [setData],
   );
 
   const setDayNote = useCallback(
@@ -221,7 +134,7 @@ export const AttendanceProvider = ({
         else entries[date] = { date, status, half, otherHalf, note };
         return { ...p, entries };
       }),
-    [],
+    [setData],
   );
 
   // ── Holidays (memoised: recomputed only when holiday settings change) ─────
@@ -240,10 +153,6 @@ export const AttendanceProvider = ({
       a.date.localeCompare(b.date),
     );
   }, [deletedHolidayIds, customHolidays, selectedRegion]);
-  const getEffectiveHolidays = useCallback(
-    () => effectiveHolidays,
-    [effectiveHolidays],
-  );
 
   // All holidays (no region filter) — used by holiday management page
   const allHolidays = useMemo((): PublicHoliday[] => {
@@ -253,7 +162,6 @@ export const AttendanceProvider = ({
       ...customHolidays,
     ].sort((a, b) => a.date.localeCompare(b.date));
   }, [deletedHolidayIds, customHolidays]);
-  const getAllHolidaysAdmin = useCallback(() => allHolidays, [allHolidays]);
 
   const getHolidaysForCycle = useCallback(
     (cycle: Cycle): PublicHoliday[] =>
@@ -263,52 +171,61 @@ export const AttendanceProvider = ({
     [effectiveHolidays],
   );
 
-  const addHoliday = useCallback((h: Omit<PublicHoliday, "id">) => {
-    const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setData((p) => ({
-      ...p,
-      customHolidays: [...p.customHolidays, { ...h, id, isCustom: true }],
-    }));
-  }, []);
+  const addHoliday = useCallback(
+    (h: Omit<PublicHoliday, "id">) => {
+      const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setData((p) => ({
+        ...p,
+        customHolidays: [...p.customHolidays, { ...h, id, isCustom: true }],
+      }));
+    },
+    [setData],
+  );
 
-  const updateHoliday = useCallback((h: PublicHoliday) => {
-    const isDefault = DEFAULT_HOLIDAYS.some((d) => d.id === h.id);
-    if (isDefault) {
-      // Shadow the default: delete it, store edited copy as custom
-      setData((p) => ({
-        ...p,
-        deletedHolidayIds: [...p.deletedHolidayIds, h.id],
-        customHolidays: [
-          ...p.customHolidays,
-          { ...h, id: `cedit-${h.id}`, isCustom: true },
-        ],
-      }));
-    } else {
-      setData((p) => ({
-        ...p,
-        customHolidays: p.customHolidays.map((c) => (c.id === h.id ? h : c)),
-      }));
-    }
-  }, []);
+  const updateHoliday = useCallback(
+    (h: PublicHoliday) => {
+      const isDefault = DEFAULT_HOLIDAYS.some((d) => d.id === h.id);
+      if (isDefault) {
+        // Shadow the default: delete it, store edited copy as custom
+        setData((p) => ({
+          ...p,
+          deletedHolidayIds: [...p.deletedHolidayIds, h.id],
+          customHolidays: [
+            ...p.customHolidays,
+            { ...h, id: `cedit-${h.id}`, isCustom: true },
+          ],
+        }));
+      } else {
+        setData((p) => ({
+          ...p,
+          customHolidays: p.customHolidays.map((c) => (c.id === h.id ? h : c)),
+        }));
+      }
+    },
+    [setData],
+  );
 
-  const removeHoliday = useCallback((id: string) => {
-    if (DEFAULT_HOLIDAYS.some((d) => d.id === id)) {
-      setData((p) => ({
-        ...p,
-        deletedHolidayIds: [...p.deletedHolidayIds, id],
-      }));
-    } else {
-      setData((p) => ({
-        ...p,
-        customHolidays: p.customHolidays.filter((h) => h.id !== id),
-      }));
-    }
-  }, []);
+  const removeHoliday = useCallback(
+    (id: string) => {
+      if (DEFAULT_HOLIDAYS.some((d) => d.id === id)) {
+        setData((p) => ({
+          ...p,
+          deletedHolidayIds: [...p.deletedHolidayIds, id],
+        }));
+      } else {
+        setData((p) => ({
+          ...p,
+          customHolidays: p.customHolidays.filter((h) => h.id !== id),
+        }));
+      }
+    },
+    [setData],
+  );
 
   // ── Region ─────────────────────────────────────────────────────────────────
   const setRegion = useCallback(
     (r: Region) => setData((p) => ({ ...p, selectedRegion: r })),
-    [],
+    [setData],
   );
 
   // ── Stats ──────────────────────────────────────────────────────────────────
@@ -332,15 +249,15 @@ export const AttendanceProvider = ({
         else next[cycleId] = Math.max(0, Math.floor(value) || 0);
         return { ...p, expectedOverride: next };
       }),
-    [],
+    [setData],
   );
 
   // ── Import / Export ────────────────────────────────────────────────────────
   const [lastBackup, setLastBackup] = useState(() => getLastBackup(mode));
   const exportData = useCallback(() => {
-    exportToJson(latest.current, mode);
+    exportToJson(data, mode);
     setLastBackup(getLastBackup(mode));
-  }, [mode]);
+  }, [data, mode]);
   const importData = useCallback(
     async (file: File) => {
       const { data: imported, exportedMode } = await parseImportFile(file);
@@ -351,7 +268,7 @@ export const AttendanceProvider = ({
       }
       setData(imported);
     },
-    [mode],
+    [mode, setData],
   );
 
   // ── Leave summary (all-time, from stored data; memoised per data change) ──
@@ -364,18 +281,23 @@ export const AttendanceProvider = ({
       ),
     [data.entries, data.annualCarryForwardSeed, today],
   );
-  const getLeaveSummary = useCallback(() => leaveSummary, [leaveSummary]);
 
-  const setCarryForwardSeed = useCallback((year: string, value: number) => {
-    const clamped = Math.min(
-      CARRY_FORWARD_MAX_BALANCE,
-      Math.max(0, Math.round(value * 2) / 2 || 0),
-    );
-    setData((p) => ({
-      ...p,
-      annualCarryForwardSeed: { ...p.annualCarryForwardSeed, [year]: clamped },
-    }));
-  }, []);
+  const setCarryForwardSeed = useCallback(
+    (year: string, value: number) => {
+      const clamped = Math.min(
+        CARRY_FORWARD_MAX_BALANCE,
+        Math.max(0, Math.round(value * 2) / 2 || 0),
+      );
+      setData((p) => ({
+        ...p,
+        annualCarryForwardSeed: {
+          ...p.annualCarryForwardSeed,
+          [year]: clamped,
+        },
+      }));
+    },
+    [setData],
+  );
 
   // ── Memoised value (prevents unnecessary consumer re-renders) ─────────────
   const value = useMemo<AttendanceCtxValue>(
@@ -390,19 +312,23 @@ export const AttendanceProvider = ({
       setDayEntry,
       clearDayEntry,
       setDayNote,
-      getEffectiveHolidays,
-      getAllHolidaysAdmin,
+      effectiveHolidays,
+      allHolidays,
       getHolidaysForCycle,
       addHoliday,
       updateHoliday,
       removeHoliday,
       setRegion,
       getCycleStats,
-      getLeaveSummary,
+      leaveSummary,
       setCarryForwardSeed,
       exportData,
       importData,
       saveFailed,
+      syncStatus,
+      resolveConflict,
+      setSyncKey,
+      retrySync,
       lastBackup,
       today,
     }),
@@ -416,19 +342,23 @@ export const AttendanceProvider = ({
       setDayEntry,
       clearDayEntry,
       setDayNote,
-      getEffectiveHolidays,
-      getAllHolidaysAdmin,
+      effectiveHolidays,
+      allHolidays,
       getHolidaysForCycle,
       addHoliday,
       updateHoliday,
       removeHoliday,
       setRegion,
       getCycleStats,
-      getLeaveSummary,
+      leaveSummary,
       setCarryForwardSeed,
       exportData,
       importData,
       saveFailed,
+      syncStatus,
+      resolveConflict,
+      setSyncKey,
+      retrySync,
       lastBackup,
       today,
     ],

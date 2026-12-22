@@ -11,8 +11,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 const BUILT_IN_YEARS = new Set(DEFAULT_HOLIDAYS.map((h) => h.date.slice(0, 4)));
 
 const HolidaysPage = () => {
-  const { getAllHolidaysAdmin, removeHoliday, today } = useAttendance();
-  const all = getAllHolidaysAdmin();
+  const { allHolidays: all, removeHoliday, today } = useAttendance();
 
   const [filterYear, setFilterYear] = useState(() => Number(today.slice(0, 4)));
   const [filterRegion, setFilterRegion] = useState<Region | "all">("all");
