@@ -14,7 +14,7 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' http://localhost:4000",
+  "connect-src 'self' http://localhost:4000 https://*.onrender.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

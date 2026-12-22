@@ -2,7 +2,9 @@ import axios from 'axios';
 import type { AppData, AppMode } from '../types';
 
 // Called directly from the browser; the backend handles CORS.
-const http = axios.create({ baseURL: 'http://localhost:4000/api', timeout: 15_000 });
+// VITE_API_URL is set at build time (e.g. on Vercel); defaults to the local backend.
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const http = axios.create({ baseURL: `${API_URL}/api`, timeout: 60_000 });
 
 /** Returns the server copy, null if none exists, or undefined if unreachable. */
 export const fetchRemote = async (mode: AppMode): Promise<AppData | null | undefined> => {

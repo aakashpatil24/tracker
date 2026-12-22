@@ -3,7 +3,7 @@ services:
     name: tracker-backend
     runtime: node
     plan: free
-    # If this repo contains both apps, add: rootDir: TrackerBackend
+    rootDir: TrackerBackend
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
@@ -11,4 +11,4 @@ services:
       - key: MONGODB_URI
         sync: false
       - key: CORS_ORIGINS
-        sync: false
+        value: https://tracker-gilt-gamma-77.vercel.app,http://localhost:5173,http://localhost:4173
