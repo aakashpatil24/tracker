@@ -5,6 +5,17 @@ import { appDataSchema, modeSchema } from './validation.js';
 
 export const createApp = (allowedOrigins: string[]) => {
   const app = express();
+  // Chrome asks before a public site (Vercel) may call localhost; allow it for our origins
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (
+      origin &&
+      allowedOrigins.includes(origin) &&
+      req.headers['access-control-request-private-network'] === 'true'
+    )
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    next();
+  });
   app.use(cors({ origin: allowedOrigins }));
   app.use(express.json({ limit: '6mb' }));
 

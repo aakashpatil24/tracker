@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // Content-Security-Policy for the production build only (the dev server needs
-// inline scripts for React Fast Refresh). Everything is same-origin (API calls
-// go to /api and are proxied to the backend), so the policy can be strict.
+// inline scripts for React Fast Refresh). The only external connection is the
+// backend API (CORS is handled by the backend).
 // Note: a <meta> CSP can't set frame-ancestors — configure that as a response
 // header on the host.
 const CSP = [
@@ -14,7 +14,7 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' http://localhost:4000",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",
@@ -38,13 +38,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
-  },
-  // Dev: the app calls same-origin /api and Vite forwards it to the local backend.
-  // Prod (Vercel): the same path is rewritten to the backend in vercel.json.
-  server: {
-    proxy: {
-      '/api': { target: 'http://localhost:4000', changeOrigin: true },
-    },
   },
   test: {
     environment: 'node',

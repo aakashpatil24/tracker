@@ -8,7 +8,10 @@ if (!uri) {
   console.error('MONGODB_URI is not set (see .env.example)');
   process.exit(1);
 }
-const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
+const origins = (
+  process.env.CORS_ORIGINS ??
+  'http://localhost:5173,http://localhost:4173,https://tracker-gilt-gamma-77.vercel.app'
+)
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);

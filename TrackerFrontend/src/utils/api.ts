@@ -1,8 +1,8 @@
 import axios from 'axios';
 import type { AppData, AppMode } from '../types';
 
-// Same-origin: Vite proxies /api in dev, Vercel rewrites it in production.
-const http = axios.create({ baseURL: '/api', timeout: 15_000 });
+// Called directly from the browser; the backend handles CORS.
+const http = axios.create({ baseURL: 'http://localhost:4000/api', timeout: 15_000 });
 
 /** Returns the server copy, null if none exists, or undefined if unreachable. */
 export const fetchRemote = async (mode: AppMode): Promise<AppData | null | undefined> => {
