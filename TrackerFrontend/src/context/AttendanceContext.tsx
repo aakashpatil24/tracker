@@ -23,7 +23,7 @@ import {
   type LeaveSummaryResult,
 } from "./attendanceCore";
 import { DEFAULT_HOLIDAYS } from "../utils/holidayData";
-import { apiEnabled, fetchRemote, pushRemote } from "../utils/api";
+import { fetchRemote, pushRemote } from "../utils/api";
 import { computeCycleStats, computeLeaveSummary } from "../utils/stats";
 import {
   exportToJson,
@@ -117,7 +117,6 @@ export const AttendanceProvider = ({
 
   // Initial sync with the backend: adopt the server copy if newer, else push local
   useEffect(() => {
-    if (!apiEnabled) return;
     let cancelled = false;
     void fetchRemote(mode).then((remote) => {
       if (cancelled || remote === undefined) return;
