@@ -46,7 +46,7 @@ export const mongoStore: Store = {
       const doc = await TrackerData.findOneAndUpdate(
         filter,
         { $set: { data }, $inc: { version: 1 } },
-        { upsert: expected === 0, new: true, lean: true },
+        { upsert: expected === 0, returnDocument: 'after', lean: true },
       );
       return doc ? { data: doc.data as AppData, version: doc.version ?? 0 } : null;
     } catch (e) {
