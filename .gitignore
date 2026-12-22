@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 coverage
-
+.env
 # Playwright MCP / QA artefacts
 .playwright-mcp
 qa-*.png
