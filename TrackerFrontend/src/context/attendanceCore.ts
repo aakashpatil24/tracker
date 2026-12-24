@@ -33,9 +33,13 @@ export interface YearLeaveStats {
   annualTaken: number;
   annualApplied: number;
   broughtForward: number;
+  /** What the previous year would carry in automatically (equals broughtForward unless seeded). */
+  autoBroughtForward: number;
   totalAvailable: number;
   annualRemaining: number;
   carryForwardEligibleThisYear: number;
+  /** Carried-in days still unused at year end (new days are used first); they roll over in full. */
+  remainingBroughtForward: number;
   carryForwardToNextYear: number;
   isSeeded: boolean;
 }
@@ -79,7 +83,8 @@ export interface AttendanceCtxValue {
   setRegion: (r: Region) => void;
   getCycleStats: (cycle: Cycle) => CycleStats;
   leaveSummary: LeaveSummaryResult;
-  setCarryForwardSeed: (year: string, value: number) => void;
+  /** Manually set the days carried into `year`; null returns it to the automatic value. */
+  setCarryForwardSeed: (year: string, value: number | null) => void;
 
   exportData: () => void;
   importData: (file: File) => Promise<void>;

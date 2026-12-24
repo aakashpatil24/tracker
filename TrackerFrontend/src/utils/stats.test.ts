@@ -121,4 +121,58 @@ describe("computeLeaveSummary", () => {
     expect(r.years["2026"].annualRemaining).toBe(4); // 24 + 10 − 30
     expect(r.years["2026"].carryForwardToNextYear).toBe(4);
   });
+
+  it("automatically carries this year's remaining leave into next year", () => {
+    const days = Array.from({ length: 20 }, (_, i) =>
+      [formatDate(new Date(2026, 0, 5 + i)), "annual"] as [string, "annual"],
+    );
+    const r = computeLeaveSummary(entries(days), { "2026": 3 }, "2026-12-24");
+    // 2026: 4 fresh days unused + 3 carried in → 7 roll into 2027
+    expect(r.years["2026"].remainingBroughtForward).toBe(3);
+    expect(r.years["2026"].carryForwardToNextYear).toBe(7);
+    expect(r.years["2027"].broughtForward).toBe(7);
+    expect(r.years["2027"].autoBroughtForward).toBe(7);
+    expect(r.years["2027"].isSeeded).toBe(false);
+    expect(r.years["2027"].totalAvailable).toBe(31);
+  });
+
+  it("overriding next year's carry-in leaves this year untouched", () => {
+    const base = computeLeaveSummary({}, { "2026": 5 }, "2026-12-24");
+    const edited = computeLeaveSummary({}, { "2026": 5, "2027": 2 }, "2026-12-24");
+    expect(edited.years["2026"]).toEqual(base.years["2026"]);
+    expect(edited.years["2027"].broughtForward).toBe(2);
+    expect(edited.years["2027"].autoBroughtForward).toBe(17); // 12 new + 5 carried
+    expect(edited.years["2027"].isSeeded).toBe(true);
+  });
+
+  it("carries an accumulated balance over in full, minus what was used beyond the new days", () => {
+    // 18.5 carried in, 24.5 used: 24 new days used up, 0.5 taken from the carried balance
+    const days = Array.from({ length: 25 }, (_, i) =>
+      [formatDate(new Date(2026, 0, 5 + i)), "annual"] as [string, "annual"],
+    );
+    const e: Record<string, DayEntry> = entries(days);
+    e[days[24][0]] = { date: days[24][0], status: "annual", half: "first" };
+    const y = computeLeaveSummary(e, { "2026": 18.5 }, "2026-12-24").years;
+    expect(y["2026"].annualUsed).toBe(24.5);
+    expect(y["2026"].annualRemaining).toBe(18);
+    expect(y["2026"].remainingBroughtForward).toBe(18);
+    expect(y["2026"].carryForwardEligibleThisYear).toBe(0);
+    expect(y["2027"].broughtForward).toBe(18);
+  });
+
+  it("computes years up to untilYear so far-future cycles have figures", () => {
+    const r = computeLeaveSummary({}, {}, "2026-12-24", "2028");
+    expect(r.years["2028"].broughtForward).toBe(24); // 12 + 12, under the 45 cap
+  });
+
+  it("keeps last year's figures after the New Year rollover", () => {
+    const e = entries([["2026-03-02", "annual"]]);
+    const before = computeLeaveSummary(e, {}, "2026-12-31");
+    const after = computeLeaveSummary(e, {}, "2027-01-01");
+    expect(after.currentYear).toBe("2027");
+    expect(after.years["2026"].annualUsed).toBe(before.years["2026"].annualUsed);
+    expect(after.years["2026"].carryForwardToNextYear).toBe(12);
+    expect(after.years["2027"].broughtForward).toBe(12);
+    expect(after.years["2028"]).toBeDefined(); // next year is always projected
+  });
 });

@@ -76,6 +76,17 @@ export const generateCycles = (anchorDate: string, today: string = todayStr()): 
 export const getCurrentCycle = (cycles: Cycle[], today: string = todayStr()): Cycle | undefined =>
   cycles.find(c => c.startDate <= today && c.endDate >= today);
 
+/**
+ * Leave year shown for a cycle: today's year if the cycle contains today, otherwise
+ * the year most of the cycle falls in (a cycle can straddle 31 Dec).
+ */
+export const leaveYearOf = (cycle: Cycle, today: string = todayStr()): string => {
+  if (cycle.startDate <= today && cycle.endDate >= today) return today.slice(0, 4);
+  const start = parseDate(cycle.startDate);
+  const days = Math.round((parseDate(cycle.endDate).getTime() - start.getTime()) / DAY_MS);
+  return formatDate(addDays(start, Math.floor(days / 2))).slice(0, 4);
+};
+
 export const getDaysInCycle = (cycle: Cycle): string[] => {
   const days: string[] = [];
   let cur = parseDate(cycle.startDate);

@@ -89,12 +89,15 @@ const emptyUsage = (): YearUsage => ({
  * Leave balances per calendar year with carry-forward:
  * up to CARRY_FORWARD_YEARLY_CAP unused fresh days roll over each year, the
  * running balance is capped at CARRY_FORWARD_MAX_BALANCE, and a manual seed
- * for a year replaces the computed brought-forward value.
+ * for a year replaces the computed brought-forward value for that year (and so
+ * flows into later years) without affecting any earlier year.
  */
 export const computeLeaveSummary = (
   entries: Record<string, DayEntry>,
   seed: Record<string, number>,
   today: string,
+  /** Also compute every year up to this one (e.g. the last selectable cycle's year). */
+  untilYear?: string,
 ): LeaveSummaryResult => {
   const usageByYear: Record<string, YearUsage> = {};
   for (const e of Object.values(entries)) {
@@ -120,7 +123,11 @@ export const computeLeaveSummary = (
     currentYear,
   ].map(Number);
   const minYear = Math.min(...allYears);
-  const maxYear = Math.max(...allYears, Number(currentYear) + 1);
+  const maxYear = Math.max(
+    ...allYears,
+    Number(currentYear) + 1,
+    Number(untilYear ?? 0),
+  );
 
   const years: Record<string, YearLeaveStats> = {};
   let runningCF = 0;
@@ -154,9 +161,11 @@ export const computeLeaveSummary = (
       annualTaken: usage.annualTaken,
       annualApplied: usage.annualApplied,
       broughtForward,
+      autoBroughtForward: runningCF,
       totalAvailable,
       annualRemaining: Math.max(0, totalAvailable - usage.annual),
       carryForwardEligibleThisYear,
+      remainingBroughtForward,
       carryForwardToNextYear,
       isSeeded: seeded,
     };

@@ -272,30 +272,30 @@ export const AttendanceProvider = ({
   );
 
   // ── Leave summary (all-time, from stored data; memoised per data change) ──
+  const lastCycleYear = cycles[cycles.length - 1]?.endDate.slice(0, 4);
   const leaveSummary = useMemo(
     (): LeaveSummaryResult =>
       computeLeaveSummary(
         data.entries,
         data.annualCarryForwardSeed ?? {},
         today,
+        lastCycleYear,
       ),
-    [data.entries, data.annualCarryForwardSeed, today],
+    [data.entries, data.annualCarryForwardSeed, today, lastCycleYear],
   );
 
   const setCarryForwardSeed = useCallback(
-    (year: string, value: number) => {
-      const clamped = Math.min(
-        CARRY_FORWARD_MAX_BALANCE,
-        Math.max(0, Math.round(value * 2) / 2 || 0),
-      );
-      setData((p) => ({
-        ...p,
-        annualCarryForwardSeed: {
-          ...p.annualCarryForwardSeed,
-          [year]: clamped,
-        },
-      }));
-    },
+    (year: string, value: number | null) =>
+      setData((p) => {
+        const seed = { ...p.annualCarryForwardSeed };
+        if (value === null) delete seed[year];
+        else
+          seed[year] = Math.min(
+            CARRY_FORWARD_MAX_BALANCE,
+            Math.max(0, Math.round(value * 2) / 2 || 0),
+          );
+        return { ...p, annualCarryForwardSeed: seed };
+      }),
     [setData],
   );
 

@@ -5,15 +5,28 @@ import {
   SICK_LEAVE_QUOTA,
   CARRY_FORWARD_MAX_BALANCE,
 } from "../context/attendanceCore";
+import { leaveYearOf } from "../utils/dateUtils";
 import { Palm, Thermometer, Pencil } from "./Icons";
 
 const LeaveSummary = () => {
-  const { leaveSummary, setCarryForwardSeed } = useAttendance();
+  const { leaveSummary, setCarryForwardSeed, selectedCycle, today } =
+    useAttendance();
   const { currentYear, years } = leaveSummary;
-  const stats = years[currentYear];
+  // Follows the cycle / quarter picked in the selector above
+  const year = leaveYearOf(selectedCycle, today);
+  const stats = years[year];
+  const prevYear = String(Number(year) - 1);
+  const nextYear = String(Number(year) + 1);
+  const isFutureYear = year > currentYear;
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("0");
+  // Close the editor when the year changes (adjust state during render, no effect)
+  const [editYear, setEditYear] = useState(year);
+  if (editYear !== year) {
+    setEditYear(year);
+    setEditing(false);
+  }
 
   if (!stats) return null;
 
@@ -24,9 +37,14 @@ const LeaveSummary = () => {
 
   const saveEdit = () => {
     // clamped to 0…CARRY_FORWARD_MAX_BALANCE in 0.5-day steps by the provider
-    setCarryForwardSeed(currentYear, Number(draft));
+    setCarryForwardSeed(year, Number(draft));
     setEditing(false);
-  };;
+  };
+
+  const resetToAuto = () => {
+    setCarryForwardSeed(year, null);
+    setEditing(false);
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
@@ -37,7 +55,12 @@ const LeaveSummary = () => {
             <Palm size={16} />
           </div>
           <p className="text-xs font-medium text-zinc-400 flex-1">
-            Annual Leave · {currentYear}
+            Annual Leave · {year}
+            {year !== currentYear && (
+              <span className="text-zinc-600">
+                {isFutureYear ? " (upcoming)" : " (past)"}
+              </span>
+            )}
           </p>
           <p className="text-sm font-semibold text-zinc-100">
             {stats.annualUsed}
@@ -71,7 +94,7 @@ const LeaveSummary = () => {
 
         <div className="mt-2 pt-2 border-t border-zinc-800 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
           <span>
-            Carried in:{" "}
+            Carried in from {prevYear}:{" "}
             {editing ? (
               <span className="inline-flex items-center gap-1 align-middle">
                 <input
@@ -111,33 +134,53 @@ const LeaveSummary = () => {
                 </strong>{" "}
                 <button
                   onClick={startEdit}
-                  title="Manually set carried-forward days for this year"
-                  aria-label="Edit carried-forward days"
+                  title={`Manually set the days carried into ${year} (earlier years are not affected)`}
+                  aria-label={`Edit days carried into ${year}`}
                   className="inline-flex items-center gap-0.5 text-amber-400 hover:underline align-middle"
                 >
                   <Pencil size={10} />
                 </button>
-                {stats.isSeeded && (
-                  <span className="text-zinc-600"> (manual)</span>
+                {stats.isSeeded ? (
+                  <span className="text-zinc-600">
+                    {" "}
+                    (manual · auto {stats.autoBroughtForward}{" "}
+                    <button
+                      onClick={resetToAuto}
+                      title={`Use the automatic value carried from ${prevYear}`}
+                      className="text-amber-400 hover:underline"
+                    >
+                      reset
+                    </button>
+                    )
+                  </span>
+                ) : (
+                  <span className="text-zinc-600"> (auto)</span>
                 )}
               </>
             )}
           </span>
           <span>
-            This Year:{" "}
+            {year}:{" "}
             <strong className="text-zinc-300">{ANNUAL_LEAVE_QUOTA}</strong>
           </span>
           <span>
-            → {Number(currentYear) + 1}:{" "}
+            → {nextYear}:{" "}
             <strong className="text-zinc-300">
               {stats.carryForwardToNextYear}
             </strong>
             <span className="text-zinc-600">
               {" "}
-              ({stats.carryForwardEligibleThisYear} new, max{" "}
+              ({stats.remainingBroughtForward} carried +{" "}
+              {stats.carryForwardEligibleThisYear} new, max{" "}
               {CARRY_FORWARD_MAX_BALANCE})
             </span>
           </span>
+          {isFutureYear && !stats.isSeeded && (
+            <span className="basis-full text-zinc-600">
+              Updates automatically as you use leave in {prevYear}. Edit to set
+              it yourself — {prevYear} stays unchanged.
+            </span>
+          )}
         </div>
       </div>
 
@@ -148,7 +191,7 @@ const LeaveSummary = () => {
             <Thermometer size={16} />
           </div>
           <p className="text-xs font-medium text-zinc-400 flex-1">
-            Sick Leave · {currentYear}
+            Sick Leave · {year}
           </p>
           <p className="text-sm font-semibold text-zinc-100">
             {stats.sickUsed}
@@ -182,6 +225,6 @@ const LeaveSummary = () => {
       </div>
     </div>
   );
-};
+};;
 
 export default LeaveSummary;

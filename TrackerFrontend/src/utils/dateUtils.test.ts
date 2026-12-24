@@ -6,7 +6,27 @@ import {
   getCurrentCycle,
   getDaysInCycle,
   isWeekend,
+  leaveYearOf,
 } from "./dateUtils";
+
+describe("leaveYearOf", () => {
+  const cycle = (startDate: string, endDate: string) => ({
+    id: startDate,
+    label: "",
+    startDate,
+    endDate,
+  });
+
+  it("uses today's year for the current cycle", () => {
+    expect(leaveYearOf(cycle("2026-12-28", "2027-01-24"), "2026-12-30")).toBe("2026");
+  });
+
+  it("uses the year most of the cycle falls in otherwise", () => {
+    expect(leaveYearOf(cycle("2026-12-28", "2027-01-24"), "2026-12-24")).toBe("2027");
+    expect(leaveYearOf(cycle("2026-11-30", "2026-12-27"), "2026-12-24")).toBe("2026");
+    expect(leaveYearOf(cycle("2027-01-01", "2027-03-31"), "2026-12-24")).toBe("2027");
+  });
+});
 
 describe("generateCycles", () => {
   const anchor = "2026-07-20";
